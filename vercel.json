@@ -39,6 +39,14 @@
       }
     },
     {
+      "src": "/perfume/([a-z0-9-]{1,120})/?",
+      "dest": "https://drip-and-dusk-checkout.drip-and-dusk.workers.dev/perfume/$1"
+    },
+    {
+      "src": "/sitemap\\.xml",
+      "dest": "https://drip-and-dusk-checkout.drip-and-dusk.workers.dev/sitemap.xml"
+    },
+    {
       "src": "/media/(.*)",
       "dest": "https://drip-and-dusk-checkout.drip-and-dusk.workers.dev/media/$1"
     },

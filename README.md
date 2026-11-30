@@ -59,6 +59,12 @@ Shipmozo has no test mode, so only **live** orders can be booked. Test orders ca
 1. Check the keys and save them: `node scripts/shipmozo-check.mjs --login` (or without `--login` to paste the keys).
 2. Apply migration `0015_shipmozo.sql` and redeploy the Worker.
 
+### Perfume pages, back-in-stock alerts and order lookup
+
+- **Perfume pages:** every perfume has its own address, `/perfume/<id>`, served by the Worker with the perfume's title, description, share preview and Product data for Google. `/sitemap.xml` lists them all, and `dist/robots.txt` points to it. Submit `https://www.dripanddusk.in/sitemap.xml` once in Google Search Console.
+- **Back-in-stock alerts:** sold-out perfumes show a "Notify me" form. Requests appear in Owner studio → Today with one-tap WhatsApp messages once the perfume is in stock again. Numbers are deleted 30 days after being marked messaged, or after 180 days.
+- **Find my order:** the footer link **Track your order** (`#track`) finds an order by its number and the checkout phone.
+
 ### Photo storage
 
 Uploaded product photos are stored in a Cloudflare R2 bucket (binding `MEDIA`) and served from `/media/…` with long-lived caching, instead of being embedded in the catalogue. Create the bucket once before deploying the Worker:

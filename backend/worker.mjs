@@ -11,6 +11,8 @@ import {processNotes} from '../dist/fragrance-notes.mjs';
 import {createAuthService,authReady} from './auth.mjs';
 import {alertsConfigured,sendOwnerAlert,queueOwnerAlert} from './owner-alerts.mjs';
 import {storeImage,serveImage} from './media.mjs';
+import {storefrontShell,perfumePage,sitemap} from './seo.mjs';
+import {inStock} from '../dist/core.mjs';
 import {shipmozoReady,warehouses,courierRates,bookShipment,syncShipment,syncShipments,cancelShipment,shippingLabel} from './shipmozo.mjs';
 import {quoteCheckout,quoteFingerprint,validateAddress,previewShipping,stages} from '../dist/commerce-model.mjs';
 const encoder=new TextEncoder(),json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',...headers}});
@@ -25,6 +27,7 @@ const mode=env=>env.COMMERCE_MODE||'sandbox';
 const manual=env=>mode(env)==='manual_demo';
 // Test profiles replace personal details with a fixed sample before persisting; live stores what the customer entered.
 const samplesCustomer=env=>mode(env)==='preview'||manual(env);
+const indianMobile=v=>{let p=String(v||'').replace(/[\s()+-]/g,'');if(/^91\d{10}$/.test(p))p=p.slice(2);return /^[6-9]\d{9}$/.test(p)?'91'+p:''};
 const gatewayOrder=o=>['sandbox','live'].includes(o.mode);
 // Once a customer submits a UPI reference on a live order, the stock stays held long enough for the owner to check the bank. Test orders keep their 30-minute hold.
 const VERIFICATION_HOLD_MS=4*3600000;
@@ -105,6 +108,13 @@ export function createHandler({fetchExternal=(...a)=>fetch(...a),now=()=>Date.no
    // Clean policy URLs map to their static pages, matching the Vercel routes.
    const policy=path.match(/^\/(privacy|terms|refunds|shipping|contact)\/?$/);
    if(path.startsWith('/media/')&&request.method==='GET')return await serveImage(env,path);
+   const perfume=path.match(/^\/perfume\/([a-z0-9-]{1,120})\/?$/);
+   if((perfume||path==='/sitemap.xml')&&request.method==='GET'&&env.DB){
+    const origin=env.PUBLIC_ORIGIN,{products}=await publicSnapshot(env,time);
+    if(!perfume)return new Response(sitemap(products,origin),{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
+    const page=perfumePage(await storefrontShell(env,fetchExternal,time),products.find(p=>p.id===perfume[1]),origin);
+    return new Response(page.html,{status:page.status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300',...securityHeaders}});
+   }
    if(!path.startsWith('/api/')){const asset=await env.ASSETS.fetch(policy?new Request(new URL('/policies/'+policy[1]+'.html',url),request):request),headers=new Headers(asset.headers);for(const [k,v] of Object.entries(securityHeaders))headers.set(k,v);return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});}
    if(!env.DB)fail('Checkout storage is not configured.',503);
    // Browser writes must originate on the storefront. A configured backend origin
@@ -117,6 +127,22 @@ export function createHandler({fetchExternal=(...a)=>fetch(...a),now=()=>Date.no
    if(mode(env)==='preview'&&!['localhost','127.0.0.1','[::1]'].includes(url.hostname))fail('Server payment simulation is local-only.',503);
    if(!['sandbox','preview','manual_demo','live'].includes(mode(env)))fail('Checkout is not configured.',503);
    const authResponse=await auth.handle(request,env);if(authResponse)return authResponse;
+   if(path==='/api/stock-alerts'&&request.method==='POST'){
+    await limit(env,request,'stock-alert',10,time);const b=await body(request),{products}=await publicSnapshot(env,time),p=products.find(x=>x.id===String(b.productId||''));
+    if(!p||p.hidden||p.archived||p.enquiryOnly)fail('This fragrance is unavailable.',404);if(inStock(p))fail('Good news: this fragrance is in stock now.',409);
+    const phone=indianMobile(b.phone);if(!phone)fail('Enter a valid Indian mobile number.');if(b.consent!==true)fail('Tick the box so we can message you.');
+    // A repeat sign-up refreshes the request instead of adding a duplicate.
+    await stmt(env,'INSERT INTO stock_alerts(id,product_id,phone,created_at) VALUES(?,?,?,?) ON CONFLICT(product_id,phone) DO UPDATE SET created_at=excluded.created_at,notified_at=NULL',crypto.randomUUID(),p.id,phone,time).run();
+    return json({saved:true});
+   }
+   if(path==='/api/orders/lookup'&&request.method==='POST'){
+    await limit(env,request,'lookup',10,time);const b=await body(request),ref=String(b.ref||'').trim().toUpperCase(),phone=indianMobile(b.phone);
+    if(!/^DD-[A-Z0-9-]{4,40}$/.test(ref)||!phone)fail('Enter your order number (it starts with DD-) and the mobile number used at checkout.');
+    const o=await first(env,'SELECT id,customer,tracking_version,anonymised_at FROM orders WHERE ref=?',ref);let c={};try{c=JSON.parse(o?.customer||'{}')}catch{}
+    // One message for both a wrong number and a wrong phone, so the form cannot be used to check which orders exist.
+    if(!o||o.anonymised_at||!equalSecret(String(c.phone||''),phone))fail('We could not find an order with that number and phone. Check both, or use the link from your order confirmation.',404);
+    return json({trackingPath:'#track/'+o.id+'/'+await tokenFor(env,o.id,o.tracking_version)});
+   }
    if(path==='/api/account/orders'&&request.method==='GET'){await limit(env,request,'account',60,time);const user=await auth.session(request,env);if(!user)fail('Sign in to view your orders.',401);const rows=await all(env,'SELECT * FROM orders WHERE customer_user_id=? ORDER BY created_at DESC LIMIT 100',user.id);
     // Two set queries instead of two per order keep this page at a constant number of D1 round trips.
     const ids=JSON.stringify(rows.map(o=>o.id)),pre={events:new Map(),notes:new Map()};
@@ -294,6 +320,8 @@ export function createHandler({fetchExternal=(...a)=>fetch(...a),now=()=>Date.no
     const report=await first(env,`SELECT COUNT(*) orders,COALESCE(SUM(CASE WHEN payment_status='captured' THEN 1 ELSE 0 END),0) paidOrders,COALESCE(SUM(CASE WHEN payment_status='captured' THEN total_paise ELSE 0 END),0) collectedPaise,COALESCE(SUM(CASE WHEN payment_status='captured' THEN shipping_paise ELSE 0 END),0) deliveryPaise,COALESCE(SUM(refund_amount_paise),0) recordedRefundPaise FROM orders`+f.where,...f.args);
     return json({orders:await Promise.all(orders.map(async({phone_hash,visitor_hash,client_ip_hash,...o})=>({...o,trackingPath:'#track/'+o.id+'/'+await tokenFor(env,o.id,o.tracking_version)}))),total:count.total,offset:f.offset,limit:50,report});
    }
+   if(path==='/api/admin/stock-alerts'&&request.method==='GET'){await requireOwner(env,request,time);return json({alerts:await all(env,'SELECT id,product_id productId,phone,created_at createdAt,notified_at notifiedAt FROM stock_alerts ORDER BY created_at DESC LIMIT 2000')});}
+   if(path==='/api/admin/stock-alerts/notified'&&request.method==='POST'){await requireOwner(env,request,time);const b=await body(request),ids=Array.isArray(b.ids)?b.ids.filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x)).slice(0,500):[];if(!ids.length)fail('Choose the requests to mark as messaged.');const r=await stmt(env,'UPDATE stock_alerts SET notified_at=? WHERE notified_at IS NULL AND id IN(SELECT value FROM json_each(?))',time,JSON.stringify(ids)).run();return json({marked:r.meta.changes});}
    if(path==='/api/admin/shipmozo/warehouses'&&request.method==='GET'){await requireOwner(env,request,time);return json({configured:shipmozoReady(env),warehouses:shipmozoReady(env)?await warehouses(env,fetchExternal):[]});}
    const courier=path.match(/^\/api\/admin\/orders\/([a-zA-Z0-9-]+)\/shipmozo\/(rates|book|refresh|cancel|label)$/);
    if(courier&&request.method==='POST'){
@@ -432,4 +460,4 @@ export async function dispatchNotifications(env,{fetchExternal=(...a)=>fetch(...
 const handler=createHandler();
 export default {fetch:handler,async scheduled(_event,env,ctx){const now=Date.now();await expire(env,now);
  // Abuse-prevention hashes are only needed while an order is open and unpaid.
- await stmt(env,"UPDATE orders SET phone_hash=NULL,visitor_hash=NULL,client_ip_hash=NULL WHERE (phone_hash IS NOT NULL OR visitor_hash IS NOT NULL OR client_ip_hash IS NOT NULL) AND NOT(status IN('pending','awaiting_verification') AND payment_status='pending')").run();await stmt(env,'DELETE FROM auth_flows WHERE expires_at<?',now).run();await stmt(env,'DELETE FROM auth_sessions WHERE expires_at<?',now).run();await stmt(env,'DELETE FROM rate_limits WHERE window<?',Math.floor(now/600000)-2).run();await stmt(env,'DELETE FROM quotes WHERE expires_at<? AND id NOT IN(SELECT quote_id FROM orders)',now-86400000).run();ctx.waitUntil(dispatchNotifications(env,{now}));ctx.waitUntil(syncShipments(env,{now}));}};
+ await stmt(env,"UPDATE orders SET phone_hash=NULL,visitor_hash=NULL,client_ip_hash=NULL WHERE (phone_hash IS NOT NULL OR visitor_hash IS NOT NULL OR client_ip_hash IS NOT NULL) AND NOT(status IN('pending','awaiting_verification') AND payment_status='pending')").run();await stmt(env,'DELETE FROM auth_flows WHERE expires_at<?',now).run();await stmt(env,'DELETE FROM auth_sessions WHERE expires_at<?',now).run();await stmt(env,'DELETE FROM rate_limits WHERE window<?',Math.floor(now/600000)-2).run();await stmt(env,'DELETE FROM quotes WHERE expires_at<? AND id NOT IN(SELECT quote_id FROM orders)',now-86400000).run();ctx.waitUntil(dispatchNotifications(env,{now}));await stmt(env,'DELETE FROM stock_alerts WHERE (notified_at IS NOT NULL AND notified_at<?) OR created_at<?',now-30*86400000,now-180*86400000).run();ctx.waitUntil(syncShipments(env,{now}));}};
