@@ -125,7 +125,7 @@ export function createHandler({fetchExternal=(...a)=>fetch(...a),now=()=>Date.no
     return json({orders:await Promise.all(rows.map(async o=>({...await publicOrder(env,o,pre),trackingPath:'#track/'+o.id+'/'+await tokenFor(env,o.id,o.tracking_version)})))});}
    if(path==='/api/config'&&request.method==='GET')return json({mode:mode(env),provider:mode(env)==='preview'?'preview':paymentOptions(env).find(p=>p.available)?.id||(razorpayEnabled(env)&&!manual(env)?'razorpay':'manual_upi'),payment:merchantUPI(env)||undefined,ready:readiness(env),paymentOptions:paymentOptions(env),customerFeePaise:0,shippingConfigured:!!env.SHIPPING_RULES_JSON||samplesCustomer(env),courierConnected:!!env.COURIER_WEBHOOK_SECRET,whatsappConnected:!!(env.WHATSAPP_ACCESS_TOKEN&&env.ALLOW_SANDBOX_MESSAGES==='true')},200,edgeCache(30));
    if(path==='/api/catalogue'&&request.method==='GET')return json(await publicSnapshot(env,time),200,edgeCache(5));
-   if(path==='/api/scent-matches'&&request.method==='POST'){await limit(env,request,'finder',120,time);const b=await body(request);return json({matches:recommendScents((await publicSnapshot(env,time)).products,b.answers)});}
+   if(path==='/api/scent-matches'&&request.method==='POST'){await limit(env,request,'finder',120,time);const b=await body(request);return json({matches:recommendScents((await publicSnapshot(env,time)).products,b.answers).map(({product,...m})=>({...m,product:{id:product.id}}))});}
    if(path==='/api/admin/summary'&&request.method==='GET'){
     await requireOwner(env,request,time);await expire(env,time);
     // "Today" starts at midnight India time.
@@ -330,7 +330,8 @@ export function createHandler({fetchExternal=(...a)=>fetch(...a),now=()=>Date.no
      return json({status:'cancelled'});
     }
     requireCurrentMode(env,o);
-    const reference=String(b.bankReference||'').trim();if(b.checkedBank!==true||b.amountPaise!==o.total_paise||!/^[a-zA-Z0-9-]{6,40}$/.test(reference))fail('Check the bank receipt, enter its reference and the exact amount before approving.');
+    // One-tap approval: the owner has checked the bank, so the customer's UPI reference (or the order ref) is recorded and the amount is the order total. A reused UPI reference still collides on payment_id and is refused.
+    const quick=b.approve===true,reference=quick?String(o.payment_reference||o.ref).trim():String(b.bankReference||'').trim();if(!quick&&(b.checkedBank!==true||b.amountPaise!==o.total_paise||!/^[a-zA-Z0-9-]{6,40}$/.test(reference)))fail('Check the bank receipt, enter its reference and the exact amount before approving.');
     const paymentId='manual-'+reference.toUpperCase();
     if(o.payment_status==='captured'){if(o.payment_id!==paymentId)fail('This order was approved with another reference.',409);return json({status:o.status});}
     if(!['pending','awaiting_verification'].includes(o.status)||o.payment_status!=='pending')fail('This reservation expired or was cancelled. Review stock and payment with the customer.',409);
@@ -338,7 +339,7 @@ export function createHandler({fetchExternal=(...a)=>fetch(...a),now=()=>Date.no
      stmt(env,"UPDATE orders SET payment_status='captured',payment_id=?,status='confirmed',updated_at=? WHERE id=? AND payment_status='pending' AND status IN('pending','awaiting_verification')",paymentId,time,o.id),
      stmt(env,"INSERT INTO owner_audit(id,order_id,action,actor,reference,at) SELECT ?,?,'approve-payment',?,?,? WHERE changes()=1",crypto.randomUUID(),o.id,actor,reference,time),
      stmt(env,"INSERT OR IGNORE INTO order_events(order_id,status,at) SELECT id,'confirmed',? FROM orders WHERE id=? AND status='confirmed'",time,o.id)
-    ]);}catch{fail('That bank reference is already in use, or this order changed. Reload and verify the receipt.',409);}
+    ]);}catch{fail(quick?'This UPI reference was already used to approve another order. Check your bank before approving.':'That bank reference is already in use, or this order changed. Reload and verify the receipt.',409);}
     if(!approval[0].meta.changes){const current=await first(env,'SELECT * FROM orders WHERE id=?',o.id);if(current?.payment_status!=='captured'||current.payment_id!==paymentId)fail('This order changed before approval. Reload and review it.',409);}
     invalidate(env);return json({status:'confirmed'});
    }

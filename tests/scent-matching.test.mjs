@@ -3,20 +3,20 @@ import {defaults} from '../dist/core.mjs';
 import {recommendScents,verifiedForFinder,catalogueNoteOptions,styles} from '../dist/scent-matching.mjs';
 const products=defaults().products;
 const answers={occasion:'date',style:'sweet',budget:'3000',format:'Full bottle'};
-test('returns up to three distinct, available fragrances within the selected budget and exact format without mutating catalogue',()=>{
+test('returns every distinct, available fragrance within the selected budget and exact format without mutating catalogue',()=>{
  const before=JSON.stringify(products),matches=recommendScents(products,answers);
- assert.equal(matches.length,3);assert.equal(new Set(matches.map(m=>m.product.group)).size,3);
+ assert.ok(matches.length>3,'more than three matches are returned');assert.equal(new Set(matches.map(m=>m.product.group)).size,matches.length);for(let i=1;i<matches.length;i++)assert.ok(matches[i-1].score>=matches[i].score,'best first');
  for(const m of matches){assert.ok(m.product.available);assert.ok(m.product.price<=3000);assert.equal(m.product.format,'Full bottle');assert.ok(m.reason);assert.ok(m.tradeOff);}
  assert.equal(JSON.stringify(products),before);
 });
 test('coffee recommendations require verified coffee evidence without unrelated filler as the catalogue expands',()=>{
  const matches=recommendScents(products,{...answers,occasion:'cafe',style:'coffee'});
- assert.equal(matches.length,3);assert.equal(new Set(matches.map(m=>m.product.group)).size,3);for(const m of matches){assert.ok(verifiedForFinder(m.product));assert.ok(m.notes.some(note=>/coffee/i.test(note)));assert.ok(m.reason.toLowerCase().includes('coffee'));assert.ok(m.product.available&&m.product.quantity>0&&m.product.price<=3000);assert.equal(m.product.format,'Full bottle');}assert.equal(recommendScents(products.filter(p=>p.group==='qahwa'),{...answers,occasion:'cafe',style:'coffee'}).length,1);
+ assert.ok(matches.length>=3);assert.equal(new Set(matches.map(m=>m.product.group)).size,matches.length);for(const m of matches){assert.ok(verifiedForFinder(m.product));assert.ok(m.notes.some(note=>/coffee/i.test(note)));assert.ok(m.reason.toLowerCase().includes('coffee'));assert.ok(m.product.available&&m.product.quantity>0&&m.product.price<=3000);assert.equal(m.product.format,'Full bottle');}assert.equal(recommendScents(products.filter(p=>p.group==='qahwa'),{...answers,occasion:'cafe',style:'coffee'}).length,1);
  assert.ok(recommendScents(products,{...answers,occasion:'cafe',style:'fresh'}).every(m=>m.notes.length>0));
 });
 test('budget never silently swaps bottles for decants; either format prefers a bottle only when it fits',()=>{
  assert.equal(recommendScents(products,{...answers,budget:'500'}).length,0);
- const decants=recommendScents(products,{...answers,budget:'500',format:'Decant'});assert.equal(decants.length,3);assert.ok(decants.every(m=>m.product.format==='Decant'&&m.product.price<=500));
+ const decants=recommendScents(products,{...answers,budget:'500',format:'Decant'});assert.ok(decants.length>=3);assert.ok(decants.every(m=>m.product.format==='Decant'&&m.product.price<=500));
  const either=recommendScents(products,{...answers,budget:'500',format:'either'});assert.ok(either.every(m=>m.product.format==='Decant'));
  const bottles=recommendScents(products,{...answers,format:'either'});assert.ok(bottles.every(m=>m.product.format==='Full bottle'));
 });

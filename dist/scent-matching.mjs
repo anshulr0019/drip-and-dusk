@@ -113,7 +113,7 @@ function rankScents(products,answers,references){
   // With either format selected, show a bottle when it fits; never silently exceed budget.
   if(!old||answers.format==='either'&&p.format==='Full bottle'&&old.product.format==='Decant'||p.format===old.product.format&&(score>old.score||score===old.score&&p.price<old.product.price))byGroup.set(p.group||p.id,item);
  }
- return [...byGroup.values()].sort((a,b)=>b.score-a.score||a.product.order-b.product.order||a.product.name.localeCompare(b.product.name)).slice(0,3).map(item=>({...item,...explain(item,answers),...(references?{tradeOff:'Price, bottle size and availability need seller confirmation. This is a scent suggestion, not a stocked offer.'}:{})}));
+ return [...byGroup.values()].sort((a,b)=>b.score-a.score||a.product.order-b.product.order||a.product.name.localeCompare(b.product.name)).slice(0,references?3:Infinity).map(item=>({...item,...explain(item,answers),...(references?{tradeOff:'Price, bottle size and availability need seller confirmation. This is a scent suggestion, not a stocked offer.'}:{})}));
 }
 function explain(item,answers){
  const p=item.product,profile=fragranceProfile(p),selected=styles.find(s=>s.id===answers.style);
