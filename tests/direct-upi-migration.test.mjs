@@ -16,7 +16,7 @@ test('0010 does nothing when there are no settings row',t=>{
 });
 test('0010 moves the launch copy to the Direct UPI wording and matches the code defaults',t=>{
  const DB=launched();t.after(()=>DB.close());assert.match(faq(DB).faq+faq(DB).ordering,/Razorpay/);
- DB.exec(sql['0010_direct_upi_copy.sql']);
+ DB.exec(sql['0010_direct_upi_copy.sql']);DB.exec(sql['0018_card_payment_copy.sql']);
  const row=faq(DB),d=defaults().settings;assert.equal(row.faq,d.faq);assert.equal(row.ordering,d.ordering);assert.equal(row.payment,d.payment);assert.doesNotMatch(row.faq+row.ordering+row.payment,/Razorpay/);
  DB.exec(sql['0010_direct_upi_copy.sql']);assert.deepEqual(faq(DB),row,'running it again changes nothing');
 });

@@ -28,7 +28,7 @@ function setup(t,{upi=true,razorpay=true,keyPrefix='rzp_live_'}={}){
 test('live checkout stores the real delivery address and uses plain order references',async t=>{
  const s=setup(t),config=(await s.request('/api/config')).data;
  assert.equal(config.mode,'live');assert.equal(config.ready,true);assert.deepEqual(config.payment,{sample:false,upiId:'dripdusk.store@okaxis',payeeName:'Drip & Dusk'});
- assert.deepEqual(config.paymentOptions.map(p=>[p.id,p.available,p.status]),[['manual_upi',true,'live'],['razorpay',true,'live']]);
+ assert.deepEqual(config.paymentOptions.map(p=>[p.id,p.available,p.status]),[['manual_upi',true,'live'],['card_upi',true,'live'],['razorpay',true,'live']]);
  const manual=(await s.submit('manual_upi')).data;assert.match(manual.ref,/^DD-[0-9A-F]{12}$/);assert.equal(manual.payment.upiId,'dripdusk.store@okaxis');assert.equal(manual.payment.sample,false);
  const row=await s.DB.prepare('SELECT mode,customer,total_paise FROM orders WHERE id=?').bind(manual.id).first();
  assert.equal(row.mode,'live');assert.equal(JSON.parse(row.customer).name,'Real Customer');assert.equal(JSON.parse(row.customer).line1,'Flat 4, Lake Road');assert.equal(row.total_paise,219900+9900);
@@ -40,7 +40,7 @@ test('live Razorpay creates a gateway order and confirms a verified live payment
  assert.equal(verify.data.status,'confirmed');assert.equal((await s.DB.prepare("SELECT quantity FROM products WHERE id='khamrah-bottle'").first()).quantity,5);
 });
 test('live mode refuses test keys and a missing or malformed merchant UPI ID',async t=>{
- const testKeys=setup(t,{keyPrefix:'rzp_test_'});assert.equal((await testKeys.request('/api/config')).data.paymentOptions[1].available,false);assert.equal((await testKeys.submit('razorpay')).status,503);assert.equal(testKeys.createCalls(),0);
+ const testKeys=setup(t,{keyPrefix:'rzp_test_'});assert.equal((await testKeys.request('/api/config')).data.paymentOptions.find(p=>p.id==='razorpay').available,false);assert.equal((await testKeys.submit('razorpay')).status,503);assert.equal(testKeys.createCalls(),0);
  const noUPI=setup(t,{upi:false});assert.equal((await noUPI.submit('manual_upi')).status,503);assert.equal((await noUPI.submit('razorpay')).status,201);
  const nothing=setup(t,{upi:false,razorpay:false});assert.equal((await nothing.request('/api/config')).data.ready,false);
  const bad=setup(t,{razorpay:false});bad.env.MERCHANT_UPI_ID='not a upi id';assert.equal((await bad.request('/api/config')).data.ready,false);
@@ -64,6 +64,6 @@ test('launch migration strips demo wording only where the original defaults are 
 });
 test('live UPI-only checkout fails closed until merchant UPI is configured even if gateway keys exist',async t=>{
  const s=setup(t,{upi:false});s.env.RAZORPAY_ENABLED='false';const config=(await s.request('/api/config')).data;
- assert.equal(config.ready,false);assert.equal(checkoutPaymentOptions(config).length,1);assert.equal(checkoutPaymentOptions(config)[0].available,false);
+ assert.equal(config.ready,false);assert.deepEqual(checkoutPaymentOptions(config).map(p=>[p.id,p.available]),[['manual_upi',false],['card_upi',false]],'card payments close with Direct UPI');
  assert.equal((await s.submit('razorpay')).status,503);assert.equal(s.createCalls(),0);
 });

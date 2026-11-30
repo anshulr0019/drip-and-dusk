@@ -30,7 +30,7 @@ test('missing test setup leaves manual UPI usable and cannot reserve stock throu
  assert.equal((await s.submit()).status,503);assert.equal((await s.stock()).held,0);assert.equal((await s.submit('manual_upi')).status,201);assert.equal(s.createCalls(),0);
 });
 test('both routes coexist; orders store the chosen method and reserve for its correct payment window',async t=>{
- const s=setup(t),config=(await s.request('/api/config')).data;assert(config.paymentOptions.every(p=>p.available&&p.customerFeePaise===0));
+ const s=setup(t),config=(await s.request('/api/config')).data;assert(config.paymentOptions.every(p=>p.available));assert(config.paymentOptions.filter(p=>p.id!=='card_upi').every(p=>p.customerFeePaise===0),'only the card choice carries a fee');
  const pg=(await s.submit()).data,manual=(await s.submit('manual_upi')).data;
  assert.equal(pg.provider,'razorpay');assert.match(pg.keyId,/^rzp_test_/);assert.equal(manual.provider,'manual_upi');assert(!manual.gatewayOrderId);assert(!manual.keyId);assert.equal(s.createCalls(),1);
  const rows=await s.DB.prepare('SELECT payment_method,mode,expires_at-created_at AS duration,customer FROM orders').all();
@@ -88,7 +88,7 @@ test('payment selector keeps test setup explicit and locks an already-created pa
 });
 test('UPI-only deployment hides Razorpay and rejects gateway orders without reserving stock',async t=>{
  const s=setup(t);s.env.RAZORPAY_ENABLED='false';const config=(await s.request('/api/config')).data;
- assert.equal(config.ready,true);assert.deepEqual(checkoutPaymentOptions(config).map(p=>p.id),['manual_upi']);
+ assert.equal(config.ready,true);assert.deepEqual(checkoutPaymentOptions(config).map(p=>p.id),['manual_upi','card_upi']);
  const html=paymentSelector(config,'manual_upi',false,s=>s);assert(!html.includes('Razorpay'));assert(!html.includes('both methods'));
  assert.equal((await s.submit('razorpay')).status,400);assert.equal(s.createCalls(),0);assert.equal((await s.stock()).held,0);
  const created=await s.submit('manual_upi');assert.equal(created.status,201);assert.equal((await s.stock()).held,1);assert.equal(s.createCalls(),0);

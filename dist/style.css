@@ -1058,3 +1058,9 @@ body:not(.is-admin) .toast{background:#fbfaf6;color:var(--c-ink);border:1px soli
 .community-icon{position:relative}
 .community-badge{display:none}
 @media(max-width:760px){body:not(.is-admin) .community-badge{display:block;position:absolute;top:-13px;right:-15px;padding:1px 5px;border-radius:9px;background:#dfcca7;color:#1f1d19;font:700 9px/1.4 var(--sans);letter-spacing:.02em}}
+
+/* Card payments: the exact extra charge on the choice, and the card partner's QR on the order page. */
+.payment-choice-fee{color:#6b4f1d;font-weight:600}
+.card-qr{margin:14px 0;padding:14px;display:grid;justify-items:center;gap:10px;border:1px solid var(--line,#ddd8cd);background:#fff;text-align:center}
+.card-qr img{width:min(220px,70vw);height:auto;image-rendering:pixelated}
+.card-qr figcaption{max-width:340px;font-size:12px;line-height:1.5;color:#4b453b}

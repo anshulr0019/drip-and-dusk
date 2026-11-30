@@ -46,7 +46,7 @@ test('verification and webhooks for payments already started still confirm with 
 });
 test('checkout options contain no Razorpay text when the server does not list it',async t=>{
  const config=(await setup(t,{env:{...keys(),RAZORPAY_ENABLED:'false'}}).request('/api/config')).data;
- assert.deepEqual(checkoutPaymentOptions(config).map(p=>p.id),['manual_upi']);
+ assert.deepEqual(checkoutPaymentOptions(config).map(p=>p.id),['manual_upi','card_upi']);
  const html=paymentSelector(config,'manual_upi',false,s=>s);assert.doesNotMatch(html,/azorpay/);assert.doesNotMatch(JSON.stringify(checkoutPaymentOptions(config)),/azorpay/);
  assert.deepEqual(checkoutPaymentOptions({provider:'manual_upi',ready:true}).map(p=>p.id),['manual_upi']);
 });
