@@ -6,7 +6,7 @@ import {seedSQL} from '../backend/seed.mjs';
 import {createHandler} from '../backend/worker.mjs';
 import {defaults} from '../dist/core.mjs';
 import {processNotes} from '../dist/fragrance-notes.mjs';
-import {paginate,rememberView,recentProducts,hotSellers} from '../dist/discovery.mjs';
+import {paginate,rememberView,recentProducts,hotSellers,latestListings} from '../dist/discovery.mjs';
 // Synthetic customer fixture only; secrets are generated per test run.
 const schema=(await Promise.all((await readdir(new URL('../backend/migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort().map(n=>readFile(new URL('../backend/migrations/'+n,import.meta.url),'utf8')))).join('\n');
 const origin='http://127.0.0.1:4175',owner=crypto.randomUUID()+crypto.randomUUID();
@@ -28,6 +28,46 @@ test('catalogue edits reject stale revisions, invalid notes and stock below acti
 test('community settings are owner-only, shared and restricted to WhatsApp invite links',async t=>{const s=setup(t),settings={...defaults().settings,communityUrl:'https://chat.whatsapp.com/SampleInvite1234567890'};const put=body=>s.request('/api/admin/settings',{method:'PUT',asOwner:true,body});assert.equal((await put({settings:{...settings,communityUrl:'javascript:alert(1)'},expectedRevision:null})).status,400);const result=await put({settings,expectedRevision:null});assert.equal(result.status,200);assert.equal((await s.request('/api/catalogue')).data.settings.communityUrl,settings.communityUrl);assert.equal((await put({settings,expectedRevision:null})).status,409);assert.equal((await s.request('/api/admin/settings',{method:'PUT',asOwner:true,foreign:true,body:{settings}})).status,403);});
 test('pagination clamps pages and recent history removes hidden fragrances and duplicate scents',()=>{const p=defaults().products;assert.deepEqual(paginate([1,2,3,4,5],2,2).items,[3,4]);assert.equal(paginate([],99).page,1);assert.equal(paginate([1],0).page,1);const ids=rememberView(['hawas-bottle','yara-bottle'],'hawas-bottle');assert.deepEqual(ids,['hawas-bottle','yara-bottle']);assert.equal(recentProducts(p,['hawas-bottle','hawas-10ml']).length,1);assert.equal(recentProducts(p.map(x=>({...x,hidden:true})),ids).length,0);assert.equal(hotSellers(p).length,4);});
 test('note-derived directions distinguish a fresh profile, a floral profile and a rich gourmand',()=>{const p=defaults().products;for(const [group,family] of [['hawas','Fresh & bright'],['yara','Soft & floral'],['khamrah','Warm & spiced'],['qahwa','Coffee & gourmand']])assert.equal(processNotes(p.find(x=>x.group===group)).scentProfile.family,family);const oneCitrus=processNotes({notes:'Bergamot / Praline · Coffee / Vanilla · Amber'});assert(!oneCitrus.scentProfile.directions.includes('fresh'));});
+
+test('latest listings reflect first publication and survive price, stock and visibility edits',async t=>{
+ const s=setup(t),base=defaults().products[0],catalogue=async()=>(await s.request('/api/catalogue')).data.products;
+ const make=id=>({...base,id,group:id,name:id,reference:null});
+ const save=async(product,expectedRevision=null)=>{
+  const result=await s.request('/api/admin/products/'+product.id,{method:'PUT',asOwner:true,body:{product,expectedRevision}});
+  assert.equal(result.status,200);
+  return result.data.products.find(p=>p.id===product.id);
+ };
+ const old=(await catalogue()).find(p=>p.id===base.id);
+ const oldEdit=await save({...old,price:3500,publishedAt:42},old.revision);
+ assert.equal(oldEdit.publishedAt,undefined);
+ const first=await save({...make('new-one'),publishedAt:42});
+ assert.equal(first.publishedAt,1800000000000);
+ s.advance(2000);
+ const draft=await save({...make('new-two'),hidden:true});
+ assert.equal(draft.publishedAt,null);
+ assert.deepEqual(latestListings(await catalogue()).map(p=>p.id),[first.id]);
+ s.advance(2000);
+ const published=await save({...draft,hidden:false,available:false,quantity:0},draft.revision);
+ assert.equal(published.publishedAt,1800000004000);
+ s.advance(2000);
+ const bulk=await s.request('/api/admin/products',{method:'PUT',asOwner:true,body:{changes:[{id:first.id,expectedRevision:first.revision,price:2900,reference:null,quantity:9,available:true}]}});
+ assert.equal(bulk.status,200);
+ assert.equal(bulk.data.products.find(p=>p.id===first.id).publishedAt,first.publishedAt);
+ const hidden=await save({...published,hidden:true},published.revision);
+ assert.deepEqual(latestListings(await catalogue()).map(p=>p.id),[first.id]);
+ const restored=await save({...hidden,hidden:false},hidden.revision);
+ assert.equal(restored.publishedAt,published.publishedAt);
+ assert.deepEqual(latestListings(await catalogue()).map(p=>p.id),[published.id,first.id]);
+});
+
+test('the updates panel shows up to three distinct visible fragrances',()=>{
+ const listings=[
+  {id:'variant',group:'a',publishedAt:7}, {id:'bottle',group:'a',publishedAt:6},
+  {id:'archived',publishedAt:5,archived:true}, {id:'second',publishedAt:4},
+  {id:'third',publishedAt:3}, {id:'fourth',publishedAt:2}, {id:'old'}
+ ];
+ assert.deepEqual(latestListings(listings).map(p=>p.id),['variant','second','third']);
+});
 
 test('a burst of 150 catalogue reads shares one short-lived public snapshot and retries after expiry',async t=>{
  const s=setup(t),prepare=s.DB.prepare.bind(s.DB);let reads=0,expiryWrites=0;

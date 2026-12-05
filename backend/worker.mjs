@@ -6,6 +6,7 @@ import {visitorId,clientIP} from './traffic.mjs';
 import {readText,readJSON} from './http.mjs';
 import {securityHeaders} from './security-headers.mjs';
 import {prepareProduct,prepareSettings} from './catalogue.mjs';
+import {publicationTime} from '../dist/discovery.mjs';
 import {recommendScents} from '../dist/scent-matching.mjs';
 import {processNotes} from '../dist/fragrance-notes.mjs';
 import {createAuthService,authReady} from './auth.mjs';
@@ -187,6 +188,7 @@ export function createHandler({fetchExternal=(...a)=>fetch(...a),now=()=>Date.no
      if(change.expectedRevision!==old.revision){conflicts.push(old.id);continue;}
      const data=JSON.parse(old.data),merged={...data,price:change.price,reference:change.reference,quantity:change.quantity,available:change.available===true};
      let p;try{p=prepareProduct(merged,{inlineImages:true})}catch(e){if(e?.constructor!==Error||e.status)throw e;fail(`${data.brand} ${data.name} (${data.size??'?'} ml): ${e.message}`)}
+     p.publishedAt=data.publishedAt;
      if(p.quantity<old.held)fail(`${data.name}: keep at least ${old.held} units while orders hold them.`,409);
      statements.push(stmt(env,'UPDATE products SET data=?,price_paise=?,quantity=?,enabled=?,revision=revision+1 WHERE id=? AND revision=? AND held<=?',JSON.stringify(p),Math.round((p.price||0)*100),p.quantity,p.available&&!p.enquiryOnly&&!p.hidden&&!p.archived?1:0,p.id,old.revision,p.quantity));
      // A reserve/capture/release trigger can bump the revision between the read above and this batch. If the guarded update then matches nothing, this write violates CHECK(held>=0), which makes D1 roll back the whole batch instead of saving some rows.
@@ -202,8 +204,10 @@ export function createHandler({fetchExternal=(...a)=>fetch(...a),now=()=>Date.no
    if(productPath&&request.method==='PUT'){
     await requireOwner(env,request,time);const b=await body(request,1600000),old=await first(env,'SELECT * FROM products WHERE id=?',productPath[1]);
     // Legacy inline photos stay valid when saved unchanged, so quick edits keep working once R2 is bound; any new inline photo is still refused.
-    let storedImage=null;try{storedImage=old?JSON.parse(old.data).image:null}catch{}
+    let previous=old?{}:null;try{if(old)previous=JSON.parse(old.data)}catch{}
+    const storedImage=previous?.image;
     const p=prepareProduct(b.product,{inlineImages:!env.MEDIA||(!!storedImage&&String(b.product?.image||'')===storedImage)});if(p.id!==productPath[1])fail('Product identifier changed.');
+    p.publishedAt=publicationTime(p,previous,time);
     if(old){
      if(b.expectedRevision!==old.revision)fail('This fragrance changed. Reload the catalogue before editing again.',409);
      if(p.quantity<old.held)fail('Stock is reserved by an order. Keep at least '+old.held+' units until those orders are resolved.',409);

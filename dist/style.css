@@ -940,7 +940,7 @@ body.hero-in-view #modal.updates-dialog{bottom:78px}
 .community-panel,.community-panel-actions{display:grid;gap:10px}
 .community-panel{gap:16px}
 .community-panel-intro{display:flex;align-items:center;gap:12px;color:var(--ink)}
-.community-panel-intro p,.updates-card p,.updates-empty{margin:0}
+.community-panel-intro p,.updates-card p{margin:0}
 .community-panel-mark,.community-support>svg{
  display:grid;place-items:center;flex:0 0 auto;width:38px;height:38px;border-radius:50%;
  background:#dce9dc;color:#234637;
@@ -962,6 +962,17 @@ body.hero-in-view #modal.updates-dialog{bottom:78px}
 }
 .updates-card h3{margin:0 0 8px;font:400 25px/1.2 var(--serif)}
 .updates-card .text-link{margin-top:13px;text-align:left}
+.updates-products{margin:0;padding:0;list-style:none}
+.updates-products li+li{border-top:1px solid #d8c69f}
+.updates-product{
+ display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;
+ padding:8px 0;color:var(--ink);line-height:1.25;
+}
+.updates-product img{display:block;width:44px;height:44px;object-fit:contain;background:#faf7ee;border-radius:5px}
+.updates-product b,.updates-product small{display:block}
+.updates-product small{margin-top:3px;color:var(--muted)}
+.updates-product-price{max-width:70px;color:#403425;font-size:12px;text-align:right}
+@media(hover:hover){.updates-product:hover b{text-decoration:underline;text-underline-offset:3px}}
 .updates-controls{display:flex;align-items:center;justify-content:space-between;margin-top:10px;color:var(--muted)}
 .updates-controls .icon-btn{border:1px solid var(--line);border-radius:50%}
 @media(max-width:760px){

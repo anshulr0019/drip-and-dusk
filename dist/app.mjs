@@ -8,7 +8,7 @@ import {storeDefaults,defaultDelivery,prepareStoreFields,parseStoreUpdates,lowSt
 import {inventoryCSV,downloadCSV,signingStatus} from './owner-model.mjs';
 import {researchMetadata} from './fragrance-facts.mjs';
 import {notePyramid,processNotes,parseNoteInput} from './fragrance-notes.mjs';
-import {paginate,pageWindow,rememberView,recentProducts,hotSellers} from './discovery.mjs';
+import {paginate,pageWindow,rememberView,recentProducts,hotSellers,publicationTime,latestListings} from './discovery.mjs';
 import {createAccount} from './account.mjs';
 import {createCheckout} from './checkout.mjs';
 import {createScentFinder} from './scent-finder.mjs';
@@ -46,15 +46,19 @@ function write(key,data){try{localStorage.setItem(key,JSON.stringify(data));retu
 function commit(next){
  if(!commerce?.connected&&!write(KEY,next))return false;
  const settingsChanged=next.settings!==state.settings;
+ const catalogueChanged=next.products!==state.products;
  state=next;renderStore();
  if(settingsChanged&&modalType==='community')communityPreview();
- if(settingsChanged&&modalType==='updates')openStoreUpdates();
+ if((settingsChanged||catalogueChanged)&&modalType==='updates')openStoreUpdates();
  if(location.hash==='#admin')renderAdmin();
  return true;
 }
 async function persistProduct(product){
  if(commerce?.connected){const old=state.products.find(p=>p.id===product.id);try{const data=await commerce.api('/api/admin/products/'+product.id,{method:'PUT',body:{product,expectedRevision:old?.revision??null}});return commit({...state,products:data.products});}catch(e){toast(e.message);return false;}}
- const next=structuredClone(state),index=next.products.findIndex(p=>p.id===product.id);if(index<0)next.products.push(product);else next.products[index]=product;return commit(next);
+ const next=structuredClone(state),index=next.products.findIndex(p=>p.id===product.id);
+ const updated={...product,publishedAt:publicationTime(product,next.products[index],Date.now())};
+ if(index<0)next.products.push(updated);else next.products[index]=updated;
+ return commit(next);
 }
 async function updateProduct(id,fn){const p=state.products.find(p=>p.id===id);return p?persistProduct(fn(p)):false;}
 function saveBag(next){if(!write(KEY+'-bag',next))return false;basket=next;renderCounters();return true}
@@ -172,21 +176,33 @@ function storeUpdates(){
  let entries=[];
  try{entries=parseStoreUpdates(updates??'');}catch{ /* Older browser data may have no validated updates. */ }
  if(announcement?.trim()&&!entries.some(entry=>entry.message===announcement.trim()))entries.unshift({title:'Store announcement',message:announcement.trim()});
- if(!entries.length&&communityInvite())entries.push({title:'The D&D circle',message:'See new arrivals, restocks and community offers on WhatsApp.',community:true});
- if(!entries.length&&(state.settings.supportPhone||state.settings.supportEmail))entries.push({title:'Customer care',message:'Get in touch with Drip & Dusk for fragrance, order and delivery questions.',support:true});
- return entries;
+ const products=latestListings(state.products);
+ if(!products.length&&!entries.length&&communityInvite())entries.push({title:'The D&D circle',message:'See new arrivals, restocks and community offers on WhatsApp.',community:true});
+ if(!products.length&&!entries.length&&(state.settings.supportPhone||state.settings.supportEmail))entries.push({title:'Customer care',message:'Get in touch with Drip & Dusk for fragrance, order and delivery questions.',support:true});
+ return [{title:'New fragrances',products},...entries];
 }
 function renderStoreUpdates(){
- const count=storeUpdates().length,badge=$('#updates-count');
+ const count=storeUpdates().filter(entry=>!entry.products||entry.products.length).length,badge=$('#updates-count');
  badge.textContent=count?String(count):'';
  badge.hidden=!count;
 }
+function updateListing(product){
+ const src=imageURL(product.image);
+ return `<li><a class="updates-product" href="/perfume/${esc(product.id)}">
+  <img src="${src}"${thumb(src,'44px')} alt="" width="44" height="44" loading="lazy" decoding="async">
+  <span><b>${esc(product.name)}</b><small>${esc(product.brand)} · ${esc(sizeLabel(product))}</small></span>
+  <span class="updates-product-price">${priceLabel(product)}${!product.enquiryOnly&&!inStock(product)?'<small>Sold out</small>':''}</span>
+ </a></li>`;
+}
 function openStoreUpdates(){
  const entries=storeUpdates();
- openModal('Store updates',entries.length?`<div class="updates-panel">
-  <div class="updates-slides" aria-live="polite" aria-atomic="true">${entries.map(({title,message,community,support},i)=>`<article class="updates-card" ${i?'hidden':''}><h3>${esc(title)}</h3><p>${esc(message)}</p>${community?`<button type="button" class="text-link" data-action="community-preview">See the WhatsApp community ${icon('arrow-up-right')}</button>`:support?`<a class="text-link" href="/contact">Contact us ${icon('arrow-up-right')}</a>`:''}</article>`).join('')}</div>
+ openModal('Store updates',`<div class="updates-panel">
+  <div class="updates-slides" aria-live="polite" aria-atomic="true">${entries.map(({title,message,products,community,support},i)=>`<article class="updates-card" ${i?'hidden':''}><h3>${esc(title)}</h3>
+   ${products?.length?`<ul class="updates-products">${products.map(updateListing).join('')}</ul>`:`<p>${esc(products?'No new fragrances have been posted yet.':message)}</p>`}
+   ${community?`<button type="button" class="text-link" data-action="community-preview">See the WhatsApp community ${icon('arrow-up-right')}</button>`:support?`<a class="text-link" href="/contact">Contact us ${icon('arrow-up-right')}</a>`:''}
+  </article>`).join('')}</div>
   ${entries.length>1?`<div class="updates-controls"><button class="icon-btn" type="button" data-action="store-updates-step" data-step="-1" aria-label="Previous update">${icon('arrow-left')}</button><span class="updates-position">1 of ${entries.length}</span><button class="icon-btn" type="button" data-action="store-updates-step" data-step="1" aria-label="Next update">${icon('arrow-right')}</button></div>`:''}
- </div>`:'<p class="updates-empty">No updates posted yet.</p>','updates');
+ </div>`,'updates');
 }
 function stepStoreUpdate(button){
  const panel=button.closest('.updates-panel'),slides=$$('.updates-card',panel);
@@ -351,5 +367,6 @@ document.addEventListener('touchstart',()=>{},{passive:true});
 initImageFade();renderStore();heroMotion=initHeroMotion();initReveal();
 const accountReady=account.initialize().then(()=>{if(location.hash==='#admin')renderAdmin();if(location.hash.startsWith('#account'))route();});
 const serverProducts=await commerce.initialize();if(serverProducts)state={...state,products:serverProducts};catalogueReady=true;renderStore();
+if(serverProducts&&modalType==='updates')openStoreUpdates();
 if(location.hash==='#admin'||location.hash.startsWith('#account'))await accountReady;
 route();if(storageNotice)toast(storageNotice);
