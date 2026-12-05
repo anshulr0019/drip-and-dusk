@@ -471,6 +471,7 @@ export const imageVariants={
  "assets/nov-326.webp":["assets/sm/nov-326.webp",900],
  "assets/nov-327.webp":["assets/sm/nov-327.webp",900],
  "assets/nov-328.webp":["assets/sm/nov-328.webp",900],
+ "assets/nov-329.webp":["assets/sm/nov-329.webp",900],
  "assets/nov-330.webp":["assets/sm/nov-330.webp",600],
  "assets/nov-331.webp":["assets/sm/nov-331.webp",900],
  "assets/nov-332.webp":["assets/sm/nov-332.webp",900],
