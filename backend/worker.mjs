@@ -220,7 +220,8 @@ export function createHandler({fetchExternal=(...a)=>fetch(...a),now=()=>Date.no
     invalidate(env);return json({products:await catalogue(env,true)});
    }
    if(path==='/api/admin/settings'&&request.method==='PUT'){
-    await requireOwner(env,request,time);const b=await body(request,50000);if(!b.settings||typeof b.settings!=='object'||Array.isArray(b.settings))fail('Enter valid request data.');const data=prepareSettings(b.settings),old=await settings(env);
+    await requireOwner(env,request,time);const b=await body(request,50000);if(!b.settings||typeof b.settings!=='object'||Array.isArray(b.settings))fail('Enter valid request data.');const old=await settings(env);
+    const data=prepareSettings({updatesSelection:old?.updatesSelection,...b.settings});
     if((old?.revision??null)!==b.expectedRevision)fail('Business settings changed. Reload before saving.',409);
     const result=old?await stmt(env,'UPDATE store_settings SET data=?,revision=revision+1 WHERE id=1 AND revision=?',JSON.stringify(data),b.expectedRevision).run():await stmt(env,'INSERT OR IGNORE INTO store_settings(id,data) VALUES(1,?)',JSON.stringify(data)).run();
     if(!result.meta.changes)fail('Settings changed. Reload before saving.',409);invalidate(env);return json({settings:await settings(env)});

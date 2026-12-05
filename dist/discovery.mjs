@@ -13,8 +13,18 @@ export function publicationTime(product,previous,time){
 export function latestListings(products){
  const recent=products.filter(p=>!p.hidden&&!p.archived&&Number.isSafeInteger(p.publishedAt)&&p.publishedAt>0)
   .sort((a,b)=>b.publishedAt-a.publishedAt||a.id.localeCompare(b.id));
+ return firstThreeFragrances(recent);
+}
+
+export function updateListings(products,selection){
+ if(!selection?.on)return latestListings(products);
+ const byId=new Map(products.filter(p=>!p.hidden&&!p.archived).map(p=>[p.id,p]));
+ return firstThreeFragrances(selection.ids.map(id=>byId.get(id)).filter(Boolean));
+}
+
+function firstThreeFragrances(products){
  const seen=new Set(),list=[];
- for(const product of recent){
+ for(const product of products){
   const group=product.group||product.id;
   if(seen.has(group))continue;
   seen.add(group);
