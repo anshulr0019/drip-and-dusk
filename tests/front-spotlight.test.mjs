@@ -27,5 +27,7 @@ test('the storefront ships the regular photo hero, with the spotlight block hidd
  const html=await readFile(new URL('../dist/index.html',import.meta.url),'utf8');
  assert.match(html,/<section class="hero" id="home"/);assert.match(html,/class="hero-image"/);
  assert.match(html,/<section class="mehas-spotlight" id="mehas-spotlight"[^>]*hidden>/);
- assert.match(html,/Join our WhatsApp community for an additional 5% discount/);
+ assert.match(html,/<button id="community-launcher"[^>]*data-action="community-preview"[^>]*aria-haspopup="dialog"/);
+ const app=await readFile(new URL('../dist/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/Join the D&D circle for new arrivals, restocks and an extra 5% off\./);
 });

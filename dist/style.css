@@ -830,7 +830,7 @@ body.hero-in-view:not(.is-admin) .header #bag-count{background:#f7f4eb;color:#29
  #storefront .hero-content>p:not(.eyebrow){min-height:0;max-width:260px;font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){#storefront .hero-content>*{animation:none!important}body:not(.is-admin) .header{transition:none}}
-@media(min-width:761px){body.hero-in-view:not(.is-admin) :is(.finder-launcher,.community-launcher){opacity:0;visibility:hidden;pointer-events:none}}
+@media(min-width:761px){body.hero-in-view:not(.is-admin) .finder-launcher{opacity:0;visibility:hidden;pointer-events:none}}
 
 /* Mehas puts three individually linked products in the first screen. */
 #storefront .hero-mehas{
@@ -917,6 +917,61 @@ body.hero-in-view:not(.is-admin) .header #bag-count{background:#f7f4eb;color:#29
  body:not(.is-admin) .community-launcher{left:auto;right:14px}
 }
 
+.community-launcher{cursor:pointer}
+.updates-launcher{
+ position:fixed;z-index:19;left:22px;bottom:76px;display:flex;align-items:center;gap:8px;
+ min-height:44px;padding:5px 12px;border:1px solid #a48b5d;border-radius:999px;
+ background:#302b23;color:#f7f1e6;box-shadow:0 5px 24px #221b1725;font-size:12px;cursor:pointer;
+}
+.updates-launcher svg{width:16px;height:16px;color:#e0c993}
+#updates-count{min-width:20px;padding:1px 4px;border-radius:999px;background:#e9d9b7;color:#302b23;font-size:11px;text-align:center}
+@media(hover:hover){.updates-launcher:hover{background:#473c2d}}
+@media(min-width:761px){body.hero-in-view .updates-launcher{bottom:20px}}
+#modal:is(.community-dialog,.updates-dialog){
+ position:fixed;inset:auto 22px 78px auto;margin:0;width:min(430px,calc(100vw - 44px));
+ max-width:none;max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px);
+ border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:0 18px 70px #201b1840;
+}
+#modal.updates-dialog{inset:auto auto 132px 22px}
+body.hero-in-view #modal.updates-dialog{bottom:78px}
+#modal:is(.community-dialog,.updates-dialog) .modal-head{padding:18px 16px 16px 22px}
+#modal:is(.community-dialog,.updates-dialog) .modal-head h2{font-size:clamp(24px,6vw,31px);line-height:1.15}
+#modal:is(.community-dialog,.updates-dialog) .modal-body{padding:18px 22px 22px}
+.community-panel,.community-panel-actions{display:grid;gap:10px}
+.community-panel{gap:16px}
+.community-panel-intro{display:flex;align-items:center;gap:12px;color:var(--ink)}
+.community-panel-intro p,.updates-card p,.updates-empty{margin:0}
+.community-panel-mark,.community-support>svg{
+ display:grid;place-items:center;flex:0 0 auto;width:38px;height:38px;border-radius:50%;
+ background:#dce9dc;color:#234637;
+}
+.community-panel-mark svg{width:21px;height:21px}
+.community-support{
+ display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);
+ background:#eee7d9;border-radius:8px;overflow-wrap:anywhere;
+}
+.community-support>svg{width:28px;height:28px;padding:6px}
+.community-support small,.community-support b{display:block}
+#modal .community-panel-actions .btn{min-height:44px;justify-content:center;gap:8px;font-size:12px;padding:9px}
+.community-panel-actions .btn svg,.updates-card .text-link svg{width:15px;height:15px}
+#modal .community-panel-actions .community-join{background:#254a39;color:#fff;border-color:#254a39}
+@media(hover:hover){#modal .community-panel-actions .community-join:hover{background:#326048;border-color:#326048}}
+.updates-card{
+ min-height:140px;padding:20px;border:1px solid #d8c69f;border-radius:10px;
+ background:linear-gradient(145deg,#eee6d5,#f8f3e9);overflow-wrap:anywhere;
+}
+.updates-card h3{margin:0 0 8px;font:400 25px/1.2 var(--serif)}
+.updates-card .text-link{margin-top:13px;text-align:left}
+.updates-controls{display:flex;align-items:center;justify-content:space-between;margin-top:10px;color:var(--muted)}
+.updates-controls .icon-btn{border:1px solid var(--line);border-radius:50%}
+@media(max-width:760px){
+ .updates-launcher{left:70px;bottom:max(16px,calc(env(safe-area-inset-bottom) + 12px))}
+ #modal:is(.community-dialog,.updates-dialog),body.hero-in-view #modal.updates-dialog{
+  inset:auto 12px max(74px,calc(env(safe-area-inset-bottom) + 66px));width:auto;
+ }
+ #modal:is(.community-dialog,.updates-dialog) .modal-head{padding:14px 10px 12px 16px}
+ #modal:is(.community-dialog,.updates-dialog) .modal-body{padding:14px 16px 16px}
+}
 /* Only opacity and transform animate. No layout animation or continuous work. */
 @media(prefers-reduced-motion:no-preference){
  #modal[open]::backdrop{animation:dialog-shade-in 230ms ease-out both}
