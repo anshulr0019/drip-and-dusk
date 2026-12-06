@@ -162,11 +162,14 @@ const communityInvite=()=>/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,100}$/
 function communityPreview(){
  const settings={...storeDefaults,...state.settings},invite=communityInvite();
  const email=String(settings.supportEmail||'').trim(),emailLink='mailto:'+encodeURIComponent(email).replace(/%40/i,'@');
+ const number=String(settings.whatsapp||'').replace(/\D/g,'');
+ const discountLink=/^[1-9]\d{7,14}$/.test(number)?'https://wa.me/'+number+'?text='+encodeURIComponent('Hi Drip & Dusk! How can I claim the 5% D&D Circle discount?'):'';
  openModal('WhatsApp community',`<div class="community-panel">
-  <div class="community-panel-intro"><span class="community-panel-mark">${icon('chat')}</span><p>${invite?'Join the D&D circle for new arrivals, restocks and an extra 5% off.':'The WhatsApp invite is coming soon. For fragrance or order questions, reach us through customer care.'}</p></div>
+  <div class="community-panel-intro"><span class="community-panel-mark">${icon('chat')}</span><p>${invite?'Join the D&D Circle for new arrivals and restocks. Ask us on WhatsApp how to claim the 5% discount.':'The WhatsApp group invite is coming soon. Ask us how to claim the 5% D&D Circle discount.'}</p></div>
   ${email?`<a class="community-support" href="${esc(emailLink)}">${icon('email')}<span><small>Direct email support</small><b>${esc(email)}</b></span></a>`:''}
   <div class="community-panel-actions">
    ${invite?`<a class="btn community-join" href="${esc(invite)}" target="_blank" rel="noopener noreferrer">${icon('chat')} Join WhatsApp community ${icon('arrow-up-right')}</a>`:''}
+   ${discountLink?`<a class="btn${invite?' outline':' community-join'}" href="${esc(discountLink)}" target="_blank" rel="noopener noreferrer">${icon('chat')} Ask about the 5% discount on WhatsApp ${icon('arrow-up-right')}</a>`:''}
    <a class="btn outline" href="${email?esc(emailLink):'/contact'}">${email?icon('email'):''} ${email?'Email us directly':'Contact customer care'}</a>
   </div>
  </div>`,'community',settings.storeName);
