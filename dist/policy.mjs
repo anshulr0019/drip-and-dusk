@@ -1,6 +1,7 @@
 // Fills policy pages with the owner's business details from Business & ordering settings.
 // Details the owner has not provided are hidden rather than shown as blanks.
 import {storeDefaults,defaultDelivery} from './store-settings.mjs';
+import {inSeason,dressFavicon} from './season.mjs';
 const rupees=p=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0,maximumFractionDigits:2}).format(p/100);
 export function deliveryText(delivery=defaultDelivery){
  const fee=delivery.feePaise===0?'Delivery is free on every order.':`Delivery costs ${rupees(delivery.feePaise)} per order, anywhere we deliver in India.`;
@@ -23,6 +24,6 @@ export function applyStore(doc,settings={}){
  for(const el of doc.querySelectorAll('[data-year]'))el.textContent=new Date().getFullYear();
 }
 if(typeof document!=='undefined'){
- applyStore(document);
+ applyStore(document);if(inSeason())dressFavicon();
  fetch('/api/catalogue',{signal:AbortSignal.timeout(10000)}).then(r=>r.ok?r.json():null).then(data=>{if(data?.settings)applyStore(document,data.settings)}).catch(()=>{});
 }

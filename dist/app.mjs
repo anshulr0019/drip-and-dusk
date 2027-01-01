@@ -14,6 +14,7 @@ import {createCheckout} from './checkout.mjs';
 import {createScentFinder} from './scent-finder.mjs';
 import {verifiedForFinder,styles as finderStyles} from './scent-matching.mjs';
 import {initHeroMotion,initReveal,initImageFade} from './hero-motion.mjs';
+import {initSeason} from './season.mjs';
 import {imageSrcset} from './image-variants.mjs';
 import {mehasProducts,mehasPackagingPhoto} from './mehas-products.mjs';
 import {KEY,money,inStock,discount,normalize,catalogue,filterProducts,validateProduct,saleProduct,basketSummary,enquiryMessage,defaults,fragranceProfile,edits,matchesCollection,catalogueDisplay,sizeLabel,priceLabel,migrateCatalogue,referenceEnquiryMessage} from './core.mjs';
@@ -440,7 +441,7 @@ account=createAccount({openModal,esc,icon,getState:()=>state,onChange:()=>{if(lo
 commerce=createCheckout({getAccount:()=>account,openModal,hideModalForPayment:()=>closeModal(false),getState:()=>state,getBasket:()=>basket,commit,saveBag,esc,imageURL,icon,toast,copy});
 // iOS Safari applies :active on touch only when some touchstart listener exists; a passive one never delays scrolling.
 document.addEventListener('touchstart',()=>{},{passive:true});
-initImageFade();renderStore();heroMotion=initHeroMotion();initReveal();
+initImageFade();renderStore();heroMotion=initHeroMotion();initReveal();initSeason();
 const accountReady=account.initialize().then(()=>{if(location.hash==='#admin')renderAdmin();if(location.hash.startsWith('#account'))route();});
 const serverProducts=await commerce.initialize();if(serverProducts)state={...state,products:serverProducts};catalogueReady=true;renderStore();
 if(serverProducts&&modalType==='updates')openStoreUpdates();
