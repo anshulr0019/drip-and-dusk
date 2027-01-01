@@ -26,5 +26,6 @@ test('Worker page responses, including clean policy URLs, carry the headers',asy
 });
 test('pages ship no inline scripts or inline event handlers, which the policy would block',async()=>{
  const pages=['../dist/index.html',...(await readdir(new URL('../dist/policies/',import.meta.url))).map(n=>'../dist/policies/'+n)];
- for(const p of pages){const html=await read(p);for(const [tag] of html.matchAll(/<script\b[^>]*>/gi))assert.match(tag,/\bsrc="/,p+' '+tag);assert.doesNotMatch(html.replace(/<script\b[^>]*src=[^>]*><\/script>/gi,''),/<script\b/i,p);assert.doesNotMatch(html,/\son[a-z]+\s*=/i,p);assert.doesNotMatch(html,/javascript:/i,p);}
+ // Structured data (application/ld+json) is never executed, so the policy allows it; it must still be valid JSON.
+ for(const p of pages){const html=(await read(p)).replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g,(_,json)=>{JSON.parse(json);return ''});for(const [tag] of html.matchAll(/<script\b[^>]*>/gi))assert.match(tag,/\bsrc="/,p+' '+tag);assert.doesNotMatch(html.replace(/<script\b[^>]*src=[^>]*><\/script>/gi,''),/<script\b/i,p);assert.doesNotMatch(html,/\son[a-z]+\s*=/i,p);assert.doesNotMatch(html,/javascript:/i,p);}
 });

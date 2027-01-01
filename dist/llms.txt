@@ -1,0 +1,16 @@
+# Drip & Dusk
+
+> Online fragrance store in India selling full perfume bottles and smaller decants from many brands, including Lattafa, Rasasi, Armaf, Afnan, Maison Alhambra and Khadlaj.
+
+- Every perfume has its own page with its current price, availability, size and fragrance notes. All of them are listed in the sitemap.
+- Payment is by direct UPI, or by credit card through UPI with a small card fee shown before paying.
+- Orders ship across India, usually within 1-3 working days, and take 3-7 working days to arrive.
+- A decant is a smaller amount transferred from the original bottle into a separate atomiser.
+
+## Pages
+
+- [Shop](https://www.dripanddusk.in/): the full collection, search, filters and scent finder
+- [All perfume pages](https://www.dripanddusk.in/sitemap.xml): sitemap
+- [Shipping and delivery](https://www.dripanddusk.in/shipping)
+- [Refunds and cancellation](https://www.dripanddusk.in/refunds)
+- [Contact](https://www.dripanddusk.in/contact)

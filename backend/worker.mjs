@@ -114,9 +114,9 @@ export function createHandler({fetchExternal=(...a)=>fetch(...a),now=()=>Date.no
    if(path.startsWith('/media/')&&request.method==='GET')return await serveImage(env,path);
    const perfume=path.match(/^\/perfume\/([a-z0-9-]{1,120})\/?$/);
    if((perfume||path==='/sitemap.xml')&&request.method==='GET'&&env.DB){
-    const origin=env.PUBLIC_ORIGIN,{products}=await publicSnapshot(env,time);
+    const origin=env.PUBLIC_ORIGIN,{products,settings:business}=await publicSnapshot(env,time);
     if(!perfume)return new Response(sitemap(products,origin),{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
-    const page=perfumePage(await storefrontShell(env,fetchExternal,time),products.find(p=>p.id===perfume[1]),origin);
+    const page=perfumePage(await storefrontShell(env,fetchExternal,time),products.find(p=>p.id===perfume[1]),origin,{settings:business,products});
     return new Response(page.html,{status:page.status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300',...securityHeaders}});
    }
    if(!path.startsWith('/api/')){const asset=await env.ASSETS.fetch(policy?new Request(new URL('/policies/'+policy[1]+'.html',url),request):request),headers=new Headers(asset.headers);for(const [k,v] of Object.entries(securityHeaders))headers.set(k,v);return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});}
